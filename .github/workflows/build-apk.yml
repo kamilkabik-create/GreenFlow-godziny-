@@ -10,33 +10,38 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Pobierz projekt
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Ustaw Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - name: Przygotuj Android SDK
+        run: |
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
-      - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Ustaw Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Unpack project
+      - name: Rozpakuj projekt
         run: |
-          mkdir source
-          unzip -q *.zip -d source
-          PROJECT=$(find source -name settings.gradle.kts -printf '%h\n' | head -1)
-          echo "PROJECT=$PROJECT" >> $GITHUB_ENV
+          mkdir -p source
+          unzip -q GreenFlowPracownicy-projekt-z-kompilacja.zip -d source
+          test -f source/GreenFlowPracownicy/settings.gradle.kts
 
-      - name: Build APK
-        run: cd "$PROJECT" && gradle assembleDebug
+      - name: Zbuduj APK
+        working-directory: source/GreenFlowPracownicy
+        run: gradle --no-daemon assembleDebug
 
-      - uses: actions/upload-artifact@v4
+      - name: Udostępnij APK
+        uses: actions/upload-artifact@v4
         with:
           name: GreenFlow-APK
-          path: source/**/app/build/outputs/apk/debug/app-debug.apk
+          path: source/GreenFlowPracownicy/app/build/outputs/apk/debug/app-debug.apk
