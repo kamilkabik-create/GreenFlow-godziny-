@@ -4,11 +4,13 @@ name: Buduj GreenFlow APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Pobierz projekt
         uses: actions/checkout@v4
@@ -25,10 +27,6 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
           SDKMANAGER=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Nie znaleziono sdkmanager"
-            exit 1
-          fi
           echo "$(dirname "$SDKMANAGER")" >> $GITHUB_PATH
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
@@ -44,34 +42,22 @@ jobs:
           unzip -q GreenFlowPracownicy-projekt-z-kompilacja.zip -d source
           test -f source/GreenFlowPracownicy/settings.gradle.kts
 
-      - 
-      - name: Ustaw zgodność Java i Kotlin
+      - name: Napraw zgodność Java i Kotlin
         working-directory: source/GreenFlowPracownicy
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/build.gradle.kts")
-          s = p.read_text()
-          s = s.replace(
-              "    defaultConfig {",
-              """    compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-
-              defaultConfig {""",
-              1
-          )
-          p.write_text(s)
-          PY
+          sed -i '/    defaultConfig {/i\
+              compileOptions {\
+                  sourceCompatibility = JavaVersion.VERSION_17\
+                  targetCompatibility = JavaVersion.VERSION_17\
+              }\
+              kotlinOptions {\
+                  jvmTarget = "17"\
+              }\
+          ' app/build.gradle.kts
 
       - name: Zbuduj APK
         working-directory: source/GreenFlowPracownicy
         run: gradle --no-daemon assembleDebug
-
 
       - name: Udostępnij APK
         uses: actions/upload-artifact@v4
